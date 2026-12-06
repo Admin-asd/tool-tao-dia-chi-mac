@@ -1,0 +1,476 @@
+<!doctype html>
+<!-- Vị trí file: wp-content/gb-tools/generators/cong-cu-tao-dia-chi-mac.html -->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Công cụ tạo địa chỉ MAC ngẫu nhiên (OUI, Unicast/Multicast, UAA/LAA)</title>
+<meta name="description" content="Tạo địa chỉ MAC 48-bit ngẫu nhiên theo tiền tố OUI, định dạng dấu hai chấm/gạch nối/Cisco/không dấu phân cách, CHỮ HOA/chữ thường, Unicast/Multicast, UAA/LAA, nhị phân và xuất CSV/JSON.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11"></script>
+<style type="text/tailwindcss">
+  @theme {
+    --font-sans: Roboto, ui-sans-serif, system-ui, sans-serif;
+    --color-primary: #fdca1e; --color-primary-hover: #e8b008; --color-primary-soft: #fffbeb;
+    --color-primary-ink: #9c6406; --color-ink: #0f172a; --color-neutral: #e2e8f0;
+  }
+</style>
+</head>
+<body class="bg-white font-sans text-ink antialiased">
+<main class="mx-auto max-w-4xl p-4 sm:p-6 space-y-6">
+
+  <!-- 1. CÀI ĐẶT NHANH -->
+  <div class="rounded-2xl border border-dashed border-amber-300 bg-primary-soft/60 p-4 sm:p-5 space-y-3">
+    <div class="text-xs sm:text-sm font-bold text-primary-ink">Hãy thử các cài đặt trước này:</div>
+    <div class="flex flex-wrap items-center gap-2.5">
+      <button type="button" onclick="applyMacPreset('random_single')" class="rounded-xl border border-amber-300 bg-white hover:bg-primary-soft px-3.5 py-2 text-xs font-bold text-primary-ink cursor-pointer shadow-2xs transition-colors">
+        Ngẫu nhiên đơn lẻ
+      </button>
+      <button type="button" onclick="applyMacPreset('vmware_5')" class="rounded-xl border border-amber-300 bg-white hover:bg-primary-soft px-3.5 py-2 text-xs font-bold text-primary-ink cursor-pointer shadow-2xs transition-colors">
+        VMware (5)
+      </button>
+      <button type="button" onclick="applyMacPreset('vbox_5')" class="rounded-xl border border-amber-300 bg-white hover:bg-primary-soft px-3.5 py-2 text-xs font-bold text-primary-ink cursor-pointer shadow-2xs transition-colors">
+        VirtualBox (5)
+      </button>
+      <button type="button" onclick="applyMacPreset('laa_unicast_10')" class="rounded-xl border border-amber-300 bg-white hover:bg-primary-soft px-3.5 py-2 text-xs font-bold text-primary-ink cursor-pointer shadow-2xs transition-colors">
+        LAA Unicast (10)
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. FORM TÙY CHỌN TẠO ĐỊA CHỈ MAC -->
+  <div class="bg-white border border-neutral rounded-2xl p-6 shadow-xs space-y-5">
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 items-center">
+      <label for="ouiPrefixInput" class="text-xs sm:text-sm font-bold text-ink">Tiền tố địa chỉ MAC:</label>
+      <div class="sm:col-span-2 space-y-1">
+        <input type="text" id="ouiPrefixInput" value="00:50:56" placeholder="Ví dụ: 00:50:56 hoặc 080027 (để trống nếu ngẫu nhiên)" class="w-full rounded-xl border border-neutral focus:border-primary bg-white px-3.5 py-2.5 text-sm font-mono font-bold text-ink outline-none">
+        <p id="ouiWarningText" class="hidden text-[11px] text-amber-700"></p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 items-center">
+      <label for="macFormatSelect" class="text-xs sm:text-sm font-bold text-ink">Định dạng địa chỉ MAC:</label>
+      <select id="macFormatSelect" class="sm:col-span-2 w-full rounded-xl border-2 border-primary bg-white px-3.5 py-2.5 text-sm font-semibold text-ink outline-none cursor-pointer">
+        <option value="colon" selected>00:10:FA:6E:38:4A (Dấu hai chấm)</option>
+        <option value="hyphen">00-10-FA-6E-38-4A (Dấu gạch ngang)</option>
+        <option value="cisco">0010.FA6E.384A (Dấu chấm Cisco)</option>
+        <option value="plain">0010FA6E384A (Không có dấu phân cách)</option>
+      </select>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 items-center">
+      <label for="caseSelect" class="text-xs sm:text-sm font-bold text-ink">Kiểu chữ:</label>
+      <select id="caseSelect" class="sm:col-span-2 w-full rounded-xl border border-neutral focus:border-primary bg-white px-3.5 py-2.5 text-sm font-semibold text-ink outline-none cursor-pointer">
+        <option value="upper" selected>CHỮ HOA</option>
+        <option value="lower">chữ thường</option>
+      </select>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 items-center">
+      <label for="macCountSelect" class="text-xs sm:text-sm font-bold text-ink">Số lượng địa chỉ:</label>
+      <select id="macCountSelect" class="sm:col-span-2 w-full rounded-xl border border-neutral focus:border-primary bg-white px-3.5 py-2.5 text-sm font-semibold text-ink outline-none cursor-pointer">
+        <option value="1">1</option>
+        <option value="5" selected>5</option>
+        <option value="10">10</option>
+        <option value="25">25</option>
+        <option value="50">50</option>
+      </select>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 items-center">
+      <label for="addressTypeSelect" class="text-xs sm:text-sm font-bold text-ink">Loại địa chỉ:</label>
+      <select id="addressTypeSelect" class="sm:col-span-2 w-full rounded-xl border border-neutral focus:border-primary bg-white px-3.5 py-2.5 text-sm font-semibold text-ink outline-none cursor-pointer">
+        <option value="any">Ngẫu nhiên (Bất kỳ)</option>
+        <option value="unicast" selected>Chỉ Unicast</option>
+        <option value="multicast">Chỉ Multicast</option>
+      </select>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4 items-center">
+      <label for="adminTypeSelect" class="text-xs sm:text-sm font-bold text-ink">Loại quản trị:</label>
+      <select id="adminTypeSelect" class="sm:col-span-2 w-full rounded-xl border border-neutral focus:border-primary bg-white px-3.5 py-2.5 text-sm font-semibold text-ink outline-none cursor-pointer">
+        <option value="any" selected>Ngẫu nhiên (Bất kỳ)</option>
+        <option value="uaa">Quản trị toàn cầu (UAA)</option>
+        <option value="laa">Quản trị cục bộ (LAA)</option>
+      </select>
+    </div>
+
+    <div class="rounded-xl border border-amber-200 bg-primary-soft px-4 py-3 text-xs sm:text-sm text-primary-ink leading-relaxed">
+      <strong>Mẹo:</strong> Sử dụng tiền tố OUI của nhà cung cấp (ví dụ: 00:50:56 cho VMware) để tạo các địa chỉ có vẻ như đến từ nhà cung cấp đó.
+    </div>
+
+    <button type="button" onclick="generateMacAddresses()" class="w-full min-h-12 rounded-xl bg-primary hover:bg-primary-hover px-6 font-bold text-sm text-ink shadow-xs cursor-pointer transition-colors flex items-center justify-center gap-2">
+      <span>Tạo địa chỉ MAC</span>
+    </button>
+
+  </div>
+
+  <!-- 3. DANH SÁCH ĐỊA CHỈ MAC ĐÃ TẠO -->
+  <div id="macResultsCard" class="bg-white border border-neutral rounded-2xl p-6 shadow-xs space-y-5">
+
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-neutral pb-4">
+      <div class="flex items-center gap-2.5 text-lg sm:text-xl font-bold text-ink">
+        <span>&#128268;</span>
+        <span>Địa chỉ MAC đã tạo</span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="copyAllMacs(this)" class="rounded-xl bg-primary hover:bg-primary-hover text-ink px-4 py-2.5 text-xs font-bold cursor-pointer shadow-2xs transition-colors flex items-center gap-1.5">
+          <span>&#128203;</span>
+          <span id="copyAllMacBtnText">Sao chép tất cả (5)</span>
+        </button>
+        <button type="button" onclick="exportMacCsv()" class="rounded-xl border border-neutral bg-white hover:bg-primary-soft text-ink px-3.5 py-2.5 text-xs font-bold cursor-pointer transition-colors">
+          &darr; Tải CSV
+        </button>
+        <button type="button" onclick="exportMacJson()" class="rounded-xl border border-neutral bg-white hover:bg-primary-soft text-ink px-3.5 py-2.5 text-xs font-bold cursor-pointer transition-colors">
+          &darr; Tải JSON
+        </button>
+      </div>
+    </div>
+
+    <div id="macCardsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- Render JS -->
+    </div>
+
+  </div>
+
+  <!-- 4. CẤU TRÚC ĐỊA CHỈ MAC (6 OCTET) -->
+  <div class="bg-white border border-neutral rounded-2xl p-6 shadow-xs space-y-5">
+    <div class="space-y-1.5">
+      <h2 class="text-lg sm:text-xl font-bold text-ink">Cấu trúc địa chỉ MAC</h2>
+      <div class="w-28 h-1 rounded-full bg-primary"></div>
+    </div>
+
+    <div id="macStructureOctets" class="flex flex-wrap items-start justify-center gap-3 sm:gap-4 pt-1">
+      <!-- Render JS 6 octet -->
+    </div>
+
+    <div class="flex flex-wrap items-center justify-center gap-6 pt-2 text-xs sm:text-sm text-slate-700">
+      <div class="flex items-center gap-2">
+        <span class="w-4 h-4 rounded-sm border-2 border-amber-500 bg-primary-soft inline-block"></span>
+        <span>OUI (Mã định danh nhà cung cấp)</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="w-4 h-4 rounded-sm border-2 border-emerald-600 bg-emerald-50 inline-block"></span>
+        <span>Cụ thể cho NIC</span>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+  const KNOWN_OUIS = {
+    '005056': 'VMware',
+    '080027': 'Oracle VirtualBox',
+    '00155D': 'Microsoft Hyper-V',
+    '525400': 'QEMU/KVM',
+    '002500': 'Apple, Inc.',
+    '001B21': 'Intel Corporate',
+    '0010FA': 'Cisco Systems'
+  };
+
+  let generatedMacs = [];
+  let selectedMacIdx = 0;
+
+  function randByte() {
+    return Math.floor(Math.random() * 256);
+  }
+
+  function byteToHex(b) {
+    return b.toString(16).padStart(2, '0').toUpperCase();
+  }
+
+  function byteToBin(b) {
+    return b.toString(2).padStart(8, '0');
+  }
+
+  function parseOuiInput(raw) {
+    const cleanHex = (raw || '').replace(/[^0-9a-fA-F]/g, '').toUpperCase();
+    if (!cleanHex) return { bytes: [], vendor: 'Ngẫu nhiên', warning: '' };
+    if (cleanHex.length > 6) {
+      return {
+        bytes: cleanHex.slice(0, 6).match(/.{1,2}/g).map(h => parseInt(h, 16)),
+        vendor: KNOWN_OUIS[cleanHex.slice(0, 6)] || 'Tùy chỉnh',
+        warning: 'Tiền tố dài hơn 3 octet (6 ký tự hex); hệ thống lấy 6 ký tự đầu làm OUI và sinh ngẫu nhiên 3 octet NIC.'
+      };
+    }
+    const pairs = cleanHex.match(/.{1,2}/g) || [];
+    const bytes = pairs.map(h => parseInt(h, 16));
+    const paddedOui = cleanHex.padEnd(6, '0');
+    const vendor = KNOWN_OUIS[cleanHex] || KNOWN_OUIS[paddedOui] || 'Tùy chỉnh';
+    return { bytes, vendor, warning: '' };
+  }
+
+  function applyOctetFlags(firstByte, addrType, adminType, prefixHasBit0, prefixHasBit1) {
+    let b = firstByte & 0xFF;
+
+    // Bit 0 (LSB): 0 = Unicast, 1 = Multicast
+    if (addrType === 'unicast') {
+      b = b & ~0x01;
+    } else if (addrType === 'multicast') {
+      b = b | 0x01;
+    } else if (!prefixHasBit0) {
+      if (Math.random() < 0.5) b = b & ~0x01;
+      else b = b | 0x01;
+    }
+
+    // Bit 1 (second LSB): 0 = UAA (Universal), 1 = LAA (Local)
+    if (adminType === 'uaa') {
+      b = b & ~0x02;
+    } else if (adminType === 'laa') {
+      b = b | 0x02;
+    } else if (!prefixHasBit1) {
+      if (Math.random() < 0.5) b = b & ~0x02;
+      else b = b | 0x02;
+    }
+
+    return b;
+  }
+
+  function formatMacHex(hexPairs, formatStyle, caseStyle) {
+    const cased = hexPairs.map(p => caseStyle === 'lower' ? p.toLowerCase() : p.toUpperCase());
+    if (formatStyle === 'hyphen') return cased.join('-');
+    if (formatStyle === 'plain') return cased.join('');
+    if (formatStyle === 'cisco') {
+      const joined = cased.join('');
+      return `${joined.slice(0, 4)}.${joined.slice(4, 8)}.${joined.slice(8, 12)}`;
+    }
+    return cased.join(':');
+  }
+
+  function generateMacAddresses() {
+    const rawPrefix = document.getElementById('ouiPrefixInput').value;
+    const formatStyle = document.getElementById('macFormatSelect').value;
+    const caseStyle = document.getElementById('caseSelect').value;
+    const count = Math.min(50, Math.max(1, parseInt(document.getElementById('macCountSelect').value, 10) || 1));
+    const addrType = document.getElementById('addressTypeSelect').value;
+    const adminType = document.getElementById('adminTypeSelect').value;
+
+    const parsed = parseOuiInput(rawPrefix);
+    const warnEl = document.getElementById('ouiWarningText');
+    if (parsed.warning) {
+      warnEl.textContent = parsed.warning;
+      warnEl.classList.remove('hidden');
+    } else {
+      warnEl.textContent = '';
+      warnEl.classList.add('hidden');
+    }
+
+    const prefixHasBit0 = parsed.bytes.length >= 1 && addrType === 'any';
+    const prefixHasBit1 = parsed.bytes.length >= 1 && adminType === 'any';
+
+    generatedMacs = [];
+    for (let i = 0; i < count; i++) {
+      const octets = [];
+      for (let idx = 0; idx < 6; idx++) {
+        if (idx < parsed.bytes.length) {
+          octets.push(parsed.bytes[idx]);
+        } else {
+          octets.push(randByte());
+        }
+      }
+
+      octets[0] = applyOctetFlags(octets[0], addrType, adminType, prefixHasBit0, prefixHasBit1);
+
+      const isMulticast = (octets[0] & 0x01) === 1;
+      const isLocal = (octets[0] & 0x02) === 2;
+      const hexPairs = octets.map(byteToHex);
+      const binGroups = octets.map(byteToBin);
+      const formatted = formatMacHex(hexPairs, formatStyle, caseStyle);
+
+      const ouiKey = hexPairs.slice(0, 3).join('').toUpperCase();
+      const vendorLabel = parsed.bytes.length > 0
+        ? (KNOWN_OUIS[ouiKey] || parsed.vendor)
+        : (KNOWN_OUIS[ouiKey] || 'Ngẫu nhiên');
+
+      generatedMacs.push({
+        index: i + 1,
+        octets,
+        hexPairs,
+        formatted,
+        typeLabel: isMulticast ? 'Multicast' : 'Unicast',
+        adminLabel: isLocal ? 'LAA' : 'UAA',
+        vendor: vendorLabel,
+        binary: binGroups.join(' ')
+      });
+    }
+
+    selectedMacIdx = 0;
+    renderMacResults();
+    renderMacStructure();
+  }
+
+  function applyMacPreset(preset) {
+    const ouiEl = document.getElementById('ouiPrefixInput');
+    const fmtEl = document.getElementById('macFormatSelect');
+    const caseEl = document.getElementById('caseSelect');
+    const cntEl = document.getElementById('macCountSelect');
+    const typeEl = document.getElementById('addressTypeSelect');
+    const admEl = document.getElementById('adminTypeSelect');
+
+    fmtEl.value = 'colon';
+    caseEl.value = 'upper';
+
+    if (preset === 'random_single') {
+      ouiEl.value = '';
+      cntEl.value = '1';
+      typeEl.value = 'any';
+      admEl.value = 'any';
+    } else if (preset === 'vmware_5') {
+      ouiEl.value = '00:50:56';
+      cntEl.value = '5';
+      typeEl.value = 'unicast';
+      admEl.value = 'uaa';
+    } else if (preset === 'vbox_5') {
+      ouiEl.value = '08:00:27';
+      cntEl.value = '5';
+      typeEl.value = 'unicast';
+      admEl.value = 'uaa';
+    } else if (preset === 'laa_unicast_10') {
+      ouiEl.value = '';
+      cntEl.value = '10';
+      typeEl.value = 'unicast';
+      admEl.value = 'laa';
+    }
+
+    generateMacAddresses();
+  }
+
+  function selectMacCard(idx) {
+    if (idx >= 0 && idx < generatedMacs.length) {
+      selectedMacIdx = idx;
+      renderMacStructure();
+    }
+  }
+
+  function renderMacResults() {
+    document.getElementById('copyAllMacBtnText').textContent = `Sao chép tất cả (${generatedMacs.length})`;
+
+    document.getElementById('macCardsGrid').innerHTML = generatedMacs.map((item, idx) => {
+      const typeColor = item.typeLabel === 'Unicast' ? 'text-emerald-700' : 'text-amber-700';
+      const activeBorder = idx === selectedMacIdx ? 'border-2 border-primary' : 'border border-neutral hover:border-amber-300';
+
+      return `
+        <div onclick="selectMacCard(${idx})" class="rounded-2xl ${activeBorder} bg-white p-5 shadow-2xs space-y-4 cursor-pointer transition-colors">
+          <div class="flex items-center justify-between gap-2">
+            <span class="w-7 h-7 rounded-full bg-primary text-ink font-mono font-bold text-xs flex items-center justify-center">
+              ${item.index}
+            </span>
+            <button type="button" onclick="event.stopPropagation(); copyMacText('${item.formatted}', this)" class="rounded-xl border border-neutral bg-white hover:bg-primary-soft px-3 py-1.5 text-xs font-bold text-ink cursor-pointer transition-colors flex items-center gap-1.5">
+              <span>&#128203;</span>
+              <span>Sao chép</span>
+            </button>
+          </div>
+
+          <div class="rounded-xl bg-primary-soft/80 border border-amber-200 px-4 py-3 text-center font-mono text-base sm:text-lg font-bold tracking-wider text-ink break-all">
+            ${item.formatted}
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">LOẠI</div>
+              <div class="font-bold text-sm ${typeColor} mt-0.5">${item.typeLabel}</div>
+            </div>
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">QUẢN TRỊ</div>
+              <div class="font-bold text-sm text-primary-ink mt-0.5">${item.adminLabel}</div>
+            </div>
+          </div>
+
+          <div>
+            <span class="inline-flex items-center gap-1.5 rounded-lg bg-primary-soft border border-amber-300 px-3 py-1 text-xs font-bold text-primary-ink">
+              <span>&#128100;</span>
+              <span>${item.vendor}</span>
+            </span>
+          </div>
+
+          <div class="rounded-xl border border-neutral bg-slate-50 px-3 py-2 font-mono text-xs text-slate-600 overflow-x-auto whitespace-nowrap">
+            ${item.binary}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderMacStructure() {
+    const item = generatedMacs[selectedMacIdx] || generatedMacs[0];
+    if (!item) return;
+
+    document.getElementById('macStructureOctets').innerHTML = item.hexPairs.map((hexVal, idx) => {
+      const isOui = idx < 3;
+      const boxCls = isOui
+        ? 'border-2 border-amber-500 bg-primary-soft text-primary-ink'
+        : 'border-2 border-emerald-600 bg-emerald-50 text-emerald-800';
+
+      return `
+        <div class="flex flex-col items-center gap-1.5">
+          <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl ${boxCls} font-mono font-bold text-lg sm:text-xl flex items-center justify-center shadow-2xs">
+            ${hexVal}
+          </div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            OCTET ${idx + 1}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function copyMacText(text, btnEl) {
+    if (!text) return;
+    navigator.clipboard?.writeText(text).catch(() => {});
+    if (btnEl) {
+      const oldHtml = btnEl.innerHTML;
+      btnEl.innerHTML = '&#10003; Đã chép';
+      setTimeout(() => { btnEl.innerHTML = oldHtml; }, 1200);
+    }
+  }
+
+  function copyAllMacs(btnEl) {
+    if (!generatedMacs.length) return;
+    const text = generatedMacs.map(m => m.formatted).join('\n');
+    copyMacText(text, btnEl);
+  }
+
+  function downloadMacFile(filename, mimeType, content) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportMacCsv() {
+    if (!generatedMacs.length) return;
+    const header = 'index,mac_address,type,admin,vendor,binary_48bit';
+    const rows = generatedMacs.map(m =>
+      `${m.index},"${m.formatted}","${m.typeLabel}","${m.adminLabel}","${m.vendor}","${m.binary}"`
+    );
+    downloadMacFile('dia-chi-mac-thu-nghiem.csv', 'text/csv;charset=utf-8;', [header, ...rows].join('\n'));
+  }
+
+  function exportMacJson() {
+    if (!generatedMacs.length) return;
+    const payload = generatedMacs.map(m => ({
+      index: m.index,
+      mac_address: m.formatted,
+      octets: m.hexPairs,
+      type: m.typeLabel,
+      admin: m.adminLabel,
+      vendor: m.vendor,
+      binary: m.binary
+    }));
+    downloadMacFile('dia-chi-mac-thu-nghiem.json', 'application/json;charset=utf-8;', JSON.stringify(payload, null, 2));
+  }
+
+  // Tạo mặc định 5 địa chỉ VMware (00:50:56) khi mở trang
+  generateMacAddresses();
+</script>
+</body>
+</html>
